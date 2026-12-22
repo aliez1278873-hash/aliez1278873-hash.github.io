@@ -1,0 +1,145 @@
+---
+import { render } from 'astro:content';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import 'katex/dist/katex.min.css';
+import Topics from '../components/Topics.astro';
+import { articleUrl, asset, copy, dateKey, url, type Entry, type Lang } from '../data/site';
+const { lang, entry, entries } = Astro.props as { lang: Lang; entry: Entry; entries: Entry[] };
+const { data, body = '', id } = entry;
+const { Content, headings } = await render(entry);
+const sections = headings.filter(heading => heading.depth === 2 || heading.depth === 3);
+const related = data.related.map(id => entries.find(article => article.id === id)).filter((item): item is Entry => Boolean(item));
+const t = copy[lang];
+const cjkCount = body.match(/\p{Script=Han}/gu)?.length || 0;
+const latinWords = body.match(/[A-Za-z]+/g)?.length || 0;
+const minutes = Math.max(1, Math.ceil(cjkCount / 380 + latinWords / 210));
+const pdfFile = `print/${lang}/${id}.pdf`;
+const pdfUrl = existsSync(resolve('public', pdfFile)) ? asset(pdfFile) : undefined;
+---
+<div class="reading-progress" aria-hidden="true"><span></span></div>
+<main id="main" class="reading-shell">
+  {sections.length > 0 && <aside class="toc-column" aria-label={t.section}>
+    <details class="toc" open>
+      <summary><span>{t.section}</span><span class="current-heading"></span></summary>
+      <nav aria-label={t.section}>
+        <ol>{sections.map((heading) => <li class:list={[heading.depth === 3 && 'toc-child']}><a href={`#${heading.slug}`}>{heading.text}</a></li>)}</ol>
+      </nav>
+    </details>
+  </aside>}
+  <article class="longform">
+    <header class="article-head">
+      <a class="article-back" href={url(lang, 'articles')}>{t.archive}</a>
+      <h1>{data.title}</h1>
+      <p class="standfirst">{data.description}</p>
+      <p class="article-byline">
+        <a href={data.repo}>GitHub ↗</a>
+        <time datetime={dateKey(data.date)}>{dateKey(data.date).replaceAll('-', '.')}</time>
+        <span>{minutes} {t.minutes}</span>
+        {pdfUrl && <a href={pdfUrl} download>{t.download}</a>}
+        <button type="button" data-article-print>{t.print}</button>
+      </p>
+    </header>
+    <div class="prose"><Content /></div>
+    {related.length > 0 && <section class="related">
+      <h2>{t.related}</h2>
+      <ul>{related.map(({ id, data }) => <li><a href={articleUrl(lang, id)}>{data.title}</a></li>)}</ul>
+    </section>}
+  </article>
+  <aside class="article-facts">
+    <h2>{t.details}</h2>
+    <dl>
+      <dt>{t.type}</dt><dd>{t.category[data.category]}</dd>
+      <dt>{t.published}</dt><dd><time datetime={dateKey(data.date)}>{dateKey(data.date)}</time></dd>
+      <dt>{t.topics}</dt><dd><Topics topics={data.topics} {lang} /></dd>
+    </dl>
+  </aside>
+</main>
+<script>
+  const article = document.querySelector<HTMLElement>('.longform');
+  const progress = document.querySelector<HTMLElement>('.reading-progress span');
+  const toc = document.querySelector<HTMLDetailsElement>('details.toc');
+  const currentHeading = document.querySelector('.current-heading');
+  const links = Array.from(document.querySelectorAll<HTMLAnchorElement>('.toc nav a'));
+  const headings = links.flatMap(link => {
+    const target = document.getElementById(decodeURIComponent(link.hash.slice(1)));
+    return target ? [{ link, target }] : [];
+  });
+  const mobile = matchMedia('(max-width: 980px)');
+  const setDrawer = () => { if (toc) toc.open = !mobile.matches; };
+  setDrawer();
+  mobile.addEventListener('change', setDrawer);
+  let active = -1;
+  let queued = false;
+  const update = () => {
+    queued = false;
+    if (!article || !progress) return;
+    const rect = article.getBoundingClientRect();
+    const travel = Math.max(1, rect.height - innerHeight + 78);
+    progress.style.transform = `scaleX(${Math.min(1, Math.max(0, (78 - rect.top) / travel))})`;
+    let next = headings.length ? 0 : -1;
+    for (let index = 0; index < headings.length; index++) {
+      if (headings[index].target.getBoundingClientRect().top > 128) break;
+      next = index;
+    }
+    if (active === next) return;
+    links[active]?.removeAttribute('aria-current');
+    links[next]?.setAttribute('aria-current', 'location');
+    if (currentHeading) currentHeading.textContent = links[next]?.textContent || '';
+    active = next;
+  };
+  const schedule = () => {
+    if (!queued) {
+      queued = true;
+      requestAnimationFrame(update);
+    }
+  };
+  addEventListener('scroll', schedule, { passive: true });
+  addEventListener('resize', schedule);
+  addEventListener('load', schedule);
+  for (const { link } of headings) {
+    link.addEventListener('click', () => { if (mobile.matches && toc) toc.open = false; });
+  }
+  toc?.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && mobile.matches && toc.open) {
+      toc.open = false;
+      toc.querySelector('summary')?.focus();
+    }
+  });
+  const language = document.querySelector<HTMLAnchorElement>('[data-language]');
+  language?.addEventListener('click', () => {
+    const section = headings[active]?.target;
+    if (section && (location.hash || section.getBoundingClientRect().top < 128)
+      && location.pathname.replace(/\/$/, '').split('/').at(-1) === new URL(language.href).pathname.replace(/\/$/, '').split('/').at(-1)) {
+      const destination = new URL(language.href);
+      destination.searchParams.set('section', String(active + 1));
+      language.href = destination.href;
+    }
+  });
+  const initialSection = Number(new URL(location.href).searchParams.get('section'));
+  if (initialSection >= 1 && headings.length) {
+    const { target } = headings[Math.min(initialSection, headings.length) - 1];
+    history.replaceState(null, '', location.pathname + '#' + encodeURIComponent(target.id));
+    requestAnimationFrame(() => target.scrollIntoView());
+  }
+  document.querySelector('[data-article-print]')?.addEventListener('click', () => window.print());
+  schedule();
+
+  const diagrams = Array.from(document.querySelectorAll<HTMLElement>('.prose pre code.language-mermaid'));
+  if (diagrams.length) {
+    const { default: mermaid } = await import('mermaid');
+    mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'neutral', flowchart: { htmlLabels: false } });
+    for (const [index, code] of diagrams.entries()) {
+      try {
+        const { svg } = await mermaid.render(`article-diagram-${index}`, code.textContent || '');
+        const holder = document.createElement('div');
+        holder.className = 'diagram';
+        holder.innerHTML = svg;
+        code.parentElement?.replaceWith(holder);
+      } catch (error) {
+        console.error('Mermaid diagram could not render', error);
+      }
+    }
+    schedule();
+  }
+</script>

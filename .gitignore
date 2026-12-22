@@ -1,0 +1,10 @@
+node_modules/
+.npm-cache/
+.astro/
+dist/
+drafts/
+.preview/
+*.local
+.env*
+.DS_Store
+public/print/

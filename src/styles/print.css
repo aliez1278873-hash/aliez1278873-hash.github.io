@@ -1,0 +1,21 @@
+@page { size: A4; margin: 15mm 17mm 16mm; }
+@media print {
+  html, body { background: white !important; color: black !important; }
+  .masthead, .footer, .skip, .reading-progress, .toc-column, .article-facts,
+  .article-back, .article-byline button, .article-byline a[download],
+  .inline-links button, .inline-links a[download] { display: none !important; }
+  body .reading-shell, body .directory { display: block; width: auto; padding: 0; }
+  body .longform { width: auto; }
+  body .article-head h1, body .resume h1 { font-size: 21pt; }
+  body .prose { font-size: 10.5pt; line-height: 1.55; }
+  .prose h2, .prose h3 { break-after: avoid; }
+  .prose figure, .prose .diagram { break-inside: avoid; }
+  body .prose pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+  body .prose table { font-size: 9pt; }
+  body .prose td, body .prose th { min-width: 0; }
+  .prose tr { break-inside: avoid; }
+  .prose .table-scroll, .prose .diagram { overflow: visible; }
+  body .prose .diagram svg { width: 100% !important; min-width: 0; }
+  .resume-row { break-inside: avoid; }
+  a { color: black !important; }
+}

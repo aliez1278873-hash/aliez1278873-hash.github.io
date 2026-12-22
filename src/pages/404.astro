@@ -1,0 +1,11 @@
+---
+import Base from '../layouts/Base.astro';
+import { copy, url } from '../data/site';
+const t = copy.zh;
+---
+<Base lang="zh" title={t.missing}>
+  <main id="main" class="directory"><div class="page-intro">
+    <h1>{t.missing} / Page not found</h1><p>{t.missingDescription}</p>
+    <a href={url('zh')}>{t.home}</a> / <a href={url('en')}>Home</a>
+  </div></main>
+</Base>

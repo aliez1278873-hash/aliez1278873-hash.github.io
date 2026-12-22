@@ -1,0 +1,18 @@
+---
+import { articleUrl, copy, topicName, type Lang, type Entry } from '../data/site';
+const { entries, lang, showCategory = false } = Astro.props as { entries: Entry[]; lang: Lang; showCategory?: boolean };
+---
+<ul class="entry-list">
+  {entries.map(({ id, data }) => (
+    <li class="entry" data-kind={data.category} data-search={[data.title, data.description, ...data.topics.map(topic => topicName(lang, topic))].join(' ').toLocaleLowerCase()}>
+      <div>
+        <h3><a href={articleUrl(lang, id)}>{data.title}</a></h3>
+        <p>{data.description}</p>
+      </div>
+      <div class="entry-meta">
+        <a href={data.repo} aria-label={data.title + " GitHub"}>GitHub ↗</a>
+        {showCategory && <span>{copy[lang].category[data.category]}</span>}
+      </div>
+    </li>
+  ))}
+</ul>

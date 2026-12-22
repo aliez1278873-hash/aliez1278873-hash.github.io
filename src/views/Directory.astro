@@ -1,0 +1,128 @@
+---
+import EntryList from '../components/EntryList.astro';
+import { asset, articleUrl, copy, topicName, url, type Entry, type Lang } from '../data/site';
+import { profile } from '../data/profile';
+
+const { lang, path, entries } = Astro.props as { lang: Lang; path: string; entries: Entry[] };
+const t = copy[lang];
+const [section, activeTopic] = path.split('/');
+const isZh = lang === 'zh';
+const projects = entries.filter(entry => entry.data.category === 'project');
+const lead = projects[0];
+const years = [...new Set(entries.map(({ data }) => data.date.getUTCFullYear()))];
+const topics = [...new Set(entries.flatMap(({ data }) => data.topics))].map(id => ({
+  id, posts: entries.filter(({ data }) => data.topics.includes(id)),
+})).sort((a, b) => b.posts.length - a.posts.length || topicName(lang, a.id).localeCompare(topicName(lang, b.id), lang));
+const name = profile.name[lang];
+const cv = profile.resume[lang];
+const contact = profile.github || profile.email;
+const filterText = isZh ? '搜索标题、摘要或主题' : 'Search titles, summaries, or topics';
+---
+<main id="main" class:list={['directory', section === 'about' && 'resume']}>
+  {section === '' && <>
+    <div class="intro page-intro">
+      <h1>{name || t.direction}</h1>
+      <p>{t.intro}</p>
+      <div class="inline-links">
+        {profile.github && <a href={profile.github}>GitHub</a>}
+        {profile.qq && <span>QQ：{profile.qq}</span>}
+      </div>
+    </div>
+    {lead && <section class="featured" aria-labelledby="featured-title">
+      <div>
+        <p class="entry-meta">{t.projects}</p>
+        <h2 id="featured-title"><a href={articleUrl(lang, lead.id)}>{lead.data.title}</a></h2>
+        <p>{lead.data.description}</p>
+        <div class="project-actions">
+          <a class="read-link" href={articleUrl(lang, lead.id)}>{isZh ? '展开项目' : 'Read the story'}</a>
+          <a class="read-link" href={lead.data.repo}>GitHub ↗</a>
+        </div>
+      </div>
+      <a class="feature-media" href={articleUrl(lang, lead.id)} tabindex="-1" aria-hidden="true">
+        <img src={asset('featured.svg')} alt="" width="480" height="320" fetchpriority="high" />
+      </a>
+    </section>}
+    {projects.length > 1 && <section class="home-section">
+      <h2>{isZh ? '更多项目' : 'More projects'}</h2><EntryList {lang} entries={projects.slice(1)} />
+    </section>}
+  </>}
+  {section === 'articles' && <>
+    <div class="page-intro"><h1>{t.archive}</h1><p>{t.archiveIntro}</p></div>
+    <div data-filter class="archive-controls" hidden>
+      <input type="search" data-query aria-label={filterText} placeholder={filterText} />
+    </div>
+    {years.map(year => <section class="archive-year" data-year>
+      <h2>{year}</h2>
+      <EntryList {lang} entries={entries.filter(({ data }) => data.date.getUTCFullYear() === year)} />
+    </section>)}
+    <p role="status" data-empty hidden>{isZh ? '没有找到匹配的项目。' : 'No matching projects.'}</p>
+  </>}
+  {section === 'topics' && (
+    activeTopic ? <>
+      <div class="page-intro"><a href={url(lang, 'topics')}>{t.topics}</a><h1>{topicName(lang, activeTopic)}</h1></div>
+      <EntryList {lang} entries={topics.find(({ id }) => id === activeTopic)?.posts || []} />
+    </> : <>
+      <div class="page-intro"><h1>{t.topics}</h1><p>{t.topicsIntro}</p></div>
+      <ul class="topic-directory">{topics.map(({ id, posts }) => <li>
+        <a class="topic-title" href={url(lang, `topics/${id}`)}>{topicName(lang, id)}</a>
+        <span>{posts.slice(0, 4).map(post => <a href={articleUrl(lang, post.id)}>{post.data.title}</a>)}</span>
+        <small>{posts.length}{isZh ? ' 篇' : ''}</small>
+      </li>)}</ul>
+    </>
+  )}
+  {section === 'about' && <>
+    <div class="resume-head page-intro">
+      <div>
+        <h1>{name || t.about}</h1>
+        <p>{t.cvIntro}</p>
+        <div class="inline-links">
+          {cv && <a href={asset(cv)} download>{t.download}</a>}
+          <button type="button" data-print>{t.print}</button>
+        </div>
+      </div>
+      {profile.avatar && <img width="144" height="172" src={asset(profile.avatar)} alt={name} />}
+    </div>
+    <section class="resume-row"><h2>{t.education}</h2>
+      <div><strong>{[profile.school[lang], t.major].filter(Boolean).join(' / ')}</strong>
+        {profile.graduation[lang] && <p>{profile.graduation[lang]}</p>}</div>
+    </section>
+    <section class="resume-row"><h2>{t.skills}</h2>
+      <dl>{t.cvSkills.map(([key, value]) => <><dt>{key}</dt><dd>{value}</dd></>)}</dl>
+    </section>
+    <section class="resume-row"><h2>{t.cvProjects}</h2>
+      <ul>{projects.map(({ id, data }) => <li><strong><a href={articleUrl(lang, id)}>{data.title}</a></strong><p>{data.description} <a href={data.repo}>GitHub ↗</a></p></li>)}</ul>
+    </section>
+    {contact && <section class="resume-row"><h2>{t.contact}</h2>
+      <div class="inline-links">{profile.github && <a href={profile.github}>GitHub</a>}
+        {profile.qq && <span>QQ：{profile.qq}</span>}
+        {profile.email && <a href={`mailto:${profile.email}`}>{profile.email}</a>}</div>
+    </section>}
+  </>}
+</main>
+<script>
+  const controls = document.querySelector<HTMLElement>('[data-filter]');
+  if (controls) {
+    const query = controls.querySelector<HTMLInputElement>('[data-query]')!;
+    const empty = document.querySelector<HTMLElement>('[data-empty]')!;
+    const groups = Array.from(document.querySelectorAll<HTMLElement>('[data-year]'));
+    const filter = () => {
+      const words = query.value.toLocaleLowerCase().trim().split(/\s+/).filter(Boolean);
+      let visible = 0;
+      for (const group of groups) {
+        let groupCount = 0;
+        for (const row of group.querySelectorAll<HTMLElement>('.entry')) {
+          const search = row.dataset.search || '';
+          const matches = words.every(word => search.includes(word));
+          row.hidden = !matches;
+          if (matches) groupCount++;
+        }
+        group.hidden = groupCount === 0;
+        visible += groupCount;
+      }
+      empty.hidden = visible > 0;
+    };
+    query.addEventListener('input', filter);
+    controls.hidden = false;
+  }
+  document.querySelector('[data-print]')?.addEventListener('click', () => window.print());
+</script>

@@ -1,0 +1,45 @@
+---
+import Base from '../layouts/Base.astro';
+import Article from '../views/Article.astro';
+import Directory from '../views/Directory.astro';
+import type { GetStaticPaths } from 'astro';
+import { articleUrl, copy, entriesFor, topicName, url, type Lang, type Entry } from '../data/site';
+
+export const getStaticPaths = (async () => {
+  const collections = { zh: await entriesFor('zh'), en: await entriesFor('en') };
+  return (['zh', 'en'] as const).flatMap((lang) => {
+    const entries = collections[lang];
+    const other = lang === 'zh' ? 'en' : 'zh';
+    const siblingEntries = collections[other];
+    const topics = [...new Set(entries.flatMap(({ data }) => data.topics))];
+    const otherTopics = new Set(siblingEntries.flatMap(({ data }) => data.topics));
+    const paths = ['', 'articles', 'topics', 'about', ...topics.map(topic => `topics/${topic}`)];
+    const list = paths.map(path => ({
+      path, entry: undefined as Entry | undefined,
+      alternate: path.startsWith('topics/') && !otherTopics.has(path.slice(7))
+        ? url(other, 'topics') : url(other, path),
+    }));
+    const posts = entries.map(entry => ({
+      path: `articles/${entry.id}`, entry,
+      alternate: siblingEntries.some(({ id }) => id === entry.id)
+        ? articleUrl(other, entry.id) : url(other, 'articles'),
+    }));
+    return [...list, ...posts].map(({ path, entry, alternate }) => ({
+      params: { route: [lang === 'en' ? 'en' : '', path].filter(Boolean).join('/') || undefined },
+      props: { lang, path, entries, entry, alternate },
+    }));
+  });
+}) satisfies GetStaticPaths;
+
+const { lang, path, entries, entry, alternate } = Astro.props as {
+  lang: Lang; path: string; entries: Entry[]; entry?: Entry; alternate: string;
+};
+const t = copy[lang];
+const section = path.split('/')[0];
+const topic = section === 'topics' ? path.split('/')[1] : undefined;
+const title = entry?.data.title || (topic ? topicName(lang, topic) : { articles: t.archive, topics: t.topics, about: t.about }[section]);
+const description = entry?.data.description || { articles: t.archiveIntro, topics: t.topicsIntro, about: t.cvIntro }[section];
+---
+<Base {lang} {title} {description} {section} {alternate} ogType={entry ? 'article' : 'website'}>
+  {entry ? <Article {lang} {entry} {entries} /> : <Directory {lang} {path} {entries} />}
+</Base>

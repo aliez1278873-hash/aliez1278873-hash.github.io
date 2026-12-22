@@ -1,0 +1,7 @@
+---
+import { url, topicName, type Lang } from '../data/site';
+const { topics, lang } = Astro.props as { topics: string[]; lang: Lang };
+---
+<ul class="topic-links">
+  {topics.map((topic) => <li><a href={url(lang, `topics/${topic}`)}>{topicName(lang, topic)}</a></li>)}
+</ul>

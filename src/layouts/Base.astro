@@ -1,0 +1,58 @@
+---
+import '@fontsource-variable/inter';
+import '@fontsource-variable/source-serif-4';
+import '@fontsource-variable/noto-sans-sc';
+import '@fontsource-variable/noto-serif-sc';
+import '../styles/site.css';
+import { copy, asset, url, type Lang } from '../data/site';
+import { profile } from '../data/profile';
+const { lang, title, description, section = '', alternate, ogType = 'website' } = Astro.props as {
+  lang: Lang; title?: string; description?: string; section?: string; alternate?: string; ogType?: string;
+};
+const t = copy[lang];
+const other = lang === 'zh' ? 'en' : 'zh';
+const brand = profile.name[lang] || t.siteName;
+const fullTitle = title ? `${title} · ${brand}` : brand;
+const summary = description || t.intro;
+const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site) : undefined;
+const sharedImage = Astro.site ? new URL(asset('projects/reader.png'), Astro.site) : undefined;
+const htmlLang = lang === 'zh' ? 'zh-CN' : 'en';
+const navigation = [[t.home, ''], [t.archive, 'articles'], [t.topics, 'topics']];
+---
+<!doctype html>
+<html lang={htmlLang}>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{fullTitle}</title>
+  <meta name="description" content={summary} />
+  <meta property="og:title" content={fullTitle} />
+  <meta property="og:description" content={summary} />
+  <meta property="og:type" content={ogType} />
+  <meta property="og:locale" content={lang === 'zh' ? 'zh_CN' : 'en_US'} />
+  <meta name="twitter:card" content="summary_large_image" />
+  {canonical && <link rel="canonical" href={canonical} />}
+  {canonical && <meta property="og:url" content={canonical} />}
+  {sharedImage && <meta property="og:image" content={sharedImage} />}
+  {Astro.site && alternate && <link rel="alternate" hreflang={other === 'zh' ? 'zh-CN' : 'en'} href={new URL(alternate, Astro.site)} />}
+  <link rel="icon" type="image/svg+xml" href={asset('favicon.svg')} />
+  {Astro.site && <link rel="alternate" type="application/rss+xml" title={brand} href={asset(lang === 'en' ? 'en/rss.xml' : 'rss.xml')} />}
+  <slot name="head" />
+</head>
+<body>
+  <a class="skip" href="#main">{t.skip}</a>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <a class="brand" href={url(lang)}>{brand}</a>
+      <nav aria-label={lang === 'zh' ? '主导航' : 'Main navigation'}>
+        {navigation.map(([label, path]) => <a href={url(lang, path)} aria-current={path === section ? 'page' : undefined}>{label}</a>)}
+      </nav>
+      <a class="language" data-language href={alternate || url(other)} lang={other} hreflang={other}>{other === 'en' ? 'English' : '简体中文'}</a>
+    </div>
+  </header>
+  <slot />
+  <footer class="footer">
+    <div><span>{t.footer}</span>{Astro.site && <a href={asset(lang === 'en' ? 'en/rss.xml' : 'rss.xml')}>RSS</a>}</div>
+  </footer>
+</body>
+</html>
