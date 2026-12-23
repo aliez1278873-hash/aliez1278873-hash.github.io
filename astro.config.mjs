@@ -22,6 +22,7 @@ function prepareMarkdown() {
       }
     });
 
+    let pictureCount = 0;
     visit(tree, 'element', (node, index, parent) => {
       if (index === undefined || !parent) return;
       if (node.tagName === 'table') {
@@ -49,8 +50,10 @@ function prepareMarkdown() {
         const png = readFileSync(new URL('./public' + path, import.meta.url));
         const width = png.readUInt32BE(16);
         const height = png.readUInt32BE(20);
-        Object.assign(image.properties, { width, height, decoding: 'async' });
-        properties.className = ['capture', ...(width < 1100 || height > width * .78 ? ['detail'] : [])];
+        const first = pictureCount++ === 0;
+        Object.assign(image.properties, { width, height, decoding: 'async', loading: first ? 'eager' : 'lazy', fetchPriority: first ? 'high' : 'auto' });
+        const wide = first || width >= 1750 || /\/(figure|numbers)\.png$/.test(path);
+        properties.className = ['capture', ...(wide ? ['wide'] : width < 1120 || height > width * .8 ? ['detail'] : [])];
         properties.style = '--aspect:' + (width / height).toFixed(3);
         media = { type: 'element', tagName: 'a', properties: { href: src, className: ['enlarge'] }, children: [image] };
       }

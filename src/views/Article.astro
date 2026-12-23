@@ -9,7 +9,7 @@ import { articleUrl, asset, copy, dateKey, url, type Entry, type Lang } from '..
 const { lang, entry, entries } = Astro.props as { lang: Lang; entry: Entry; entries: Entry[] };
 const { data, body = '', id } = entry;
 const { Content, headings } = await render(entry);
-const titleParts = lang === 'zh' ? data.title.split(/(?<=，)| · /u) : [data.title];
+const [project, headline] = data.title.split(' · ');
 const guide = data.repo + (lang === 'zh' ? '/blob/main/README.md' : '/blob/main/README.en.md');
 const sections = headings.filter(heading => heading.depth === 2 || heading.depth === 3);
 const related = data.related.map(id => entries.find(article => article.id === id)).filter((item): item is Entry => Boolean(item));
@@ -18,7 +18,8 @@ const pictures = body.match(/!\[.*?\]\(.+?\)/g)?.length || 0;
 const prose = body.replace(/!\[.*?\]\(.+?\)/g, '').replace(/\]\(.+?\)/g, ']');
 const cjkCount = prose.match(/\p{Script=Han}/gu)?.length || 0;
 const latinWords = prose.match(/[A-Za-z]+/g)?.length || 0;
-const minutes = Math.max(1, Math.ceil(cjkCount / 350 + latinWords / 210 + pictures * 0.17));
+// Estimated at 290 Han characters or 190 words per minute, plus 12s to inspect a figure.
+const minutes = Math.max(1, Math.ceil(cjkCount / 290 + latinWords / 190 + pictures / 5));
 const pdfFile = `print/${lang}/${id}.pdf`;
 const pdfUrl = existsSync(resolve('public', pdfFile)) ? asset(pdfFile) : undefined;
 ---
@@ -34,11 +35,12 @@ const pdfUrl = existsSync(resolve('public', pdfFile)) ? asset(pdfFile) : undefin
   </aside>}
   <article class="longform">
     <header class="article-head">
-      <a class="article-back" href={url(lang, 'articles')}>{t.archive}</a>
-      <h1>{titleParts.map((part, i) => <span class="title-part">{i > 0 && !titleParts[i - 1].endsWith('，') && <span class="title-dot"> · </span>}{part}</span>)}</h1>
+      <div class="trail"><a class="article-back" href={url(lang, 'articles')}>{t.archive}</a>{headline && <span>{project}</span>}</div>
+      <h1>{headline ?? project}</h1>
       <p class="standfirst">{data.description}</p>
       <p class="article-byline">
         <a href={data.repo}>GitHub ↗</a>
+        <a class="mobile-guide" href={guide}>{lang === 'zh' ? '本地体验' : 'Run locally'}</a>
         <time datetime={dateKey(data.date)}>{dateKey(data.date).replaceAll('-', '.')}</time>
         <span>{minutes} {t.minutes}</span>
         {pdfUrl && <a href={pdfUrl} download>{t.download}</a>}
@@ -46,6 +48,10 @@ const pdfUrl = existsSync(resolve('public', pdfFile)) ? asset(pdfFile) : undefin
       </p>
     </header>
     <div class="prose"><Content /></div>
+    <nav class="endlinks">
+      <a href={guide}>{lang === 'zh' ? '在本机运行项目 ↗' : 'Run locally ↗'}</a>
+      <a href="#main">{lang === 'zh' ? '回到开头 ↑' : 'Back to top ↑'}</a>
+    </nav>
     {related.length > 0 && <section class="related">
       <h2>{t.related}</h2>
       <ul>{related.map(({ id, data }) => <li><a href={articleUrl(lang, id)}>{data.title}</a></li>)}</ul>

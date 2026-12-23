@@ -39,7 +39,7 @@ const filterText = isZh ? '搜索标题、摘要或主题' : 'Search titles, sum
         </div>
       </div>
       <a class="feature-media" href={articleUrl(lang, lead.id)} tabindex="-1" aria-hidden="true">
-        <img src={asset('featured.svg')} alt="" width="480" height="320" fetchpriority="high" />
+        <img src={asset(lead.data.cover)} alt="" width="1440" height="990" fetchpriority="high" />
       </a>
     </section>}
     {projects.length > 1 && <section class="home-section">

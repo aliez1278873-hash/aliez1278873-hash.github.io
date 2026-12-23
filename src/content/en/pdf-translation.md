@@ -1,58 +1,101 @@
 ---
-title: "One click back to the original paper"
-description: "The local translator turned “Model evaluation” into something closer to “demonstration assessment.” I left that heading in the screenshot."
+title: "The PDF reader · Keeping notes and translations in place"
+description: "A note beside the Transformer diagram and a table spanning two columns in the ResNet paper call for different treatment. Some words need translation. Others need to stay exactly where they are."
 date: 2026-12-15
-order: 3
+order: 1
 category: project
 repo: "https://github.com/aliez1278873-hash/academic-translator"
+cover: "projects/pdf-translation/regular.png"
 topics: [pdf, testing]
 related: [recall-agent, version-rag]
 ---
 
-Sometimes a single sentence stops me halfway through an English paper. If I switch the entire page to Chinese, I have to find my place all over again when I'm ready to go back. In an experiments section, I have the opposite problem. Translating a few lines at a time makes it hard to follow a comparison across paragraphs.
+On page three of the Transformer paper, the decoder on the right has one more attention layer than the encoder on the left. A pair of lines leaves the encoder, loops across the diagram and enters that middle layer. A little further on, the paper introduces Q, K and V. By the time those symbols make sense, it is worth going back to trace the two lines again.
 
-I built two ways to read inside my PDF reader. For these screenshots I used a one-page sample on image classification and ran OPUS-MT locally.
+This PDF reader is for people who move between methods, diagrams and experiments in English papers and come back days later to check a detail. It brings selection translation, notes and a parallel reading view into one workspace. The two reading sessions here use the local browser build of [the public project](https://github.com/aliez1278873-hash/academic-translator/blob/main/README.en.md), which shares its reader with the desktop application. The Chinese text comes from a local OPUS-MT model.
 
-## A sentence or a page
+![The single-page reader displays the Transformer architecture on page three](/projects/pdf-translation/overview.png)
 
-I selected the two sentences in the abstract and clicked Translate. I can open the original inside the little translation window. Here I wanted to see whether “the same set of images” had kept the word “same.” Once I've checked, I can close the window and carry on reading.
+*Vaswani et al., Attention Is All You Need, page 3. At this scale the diagram and its explanation fit together.*
 
-![The local translation window shows both the original sentences and the Chinese translation](/projects/pdf-translation/excerpt.png)
+## Leave a question beside the figure
 
-*The expanded view keeps the English and Chinese in the same window.*
+Open the PDF and enter 3 in the page control. The short paragraph under the figure explains which half shows which component. Drag to the word `respectively` on the third line. A small set of controls appears by the selection, close enough to translate the passage, choose a highlight colour or start a note without leaving the text.
 
-For the whole experiment, I use the translation control in the left sidebar. The English stays on the left. Chinese paragraphs occupy roughly the same positions on the right, so I know where to look for the last section.
+![Three lines selected below Figure 1 with translation, highlighting and note controls](/projects/pdf-translation/selection.png)
 
-![The reading app showing the English sample and a Chinese translation side by side](/projects/pdf-translation/spread.png)
+*The sentence connects the two sides of the diagram. Selecting one line would lose the connection.*
 
-*The same sample in parallel view. Take a look at the last heading.*
+I tried a translation first. The floating window retains the beginning of the selection, its page and the name of the model. The offline model rendered Transformer as “变形器” and self-attention as “自留心”. A reader familiar with the usual Chinese term for self-attention would have trouble recognizing that second phrase. Both the diagram and the English sentence remain above the window, so it takes very little effort to check what went wrong.
 
-What could “demonstration assessment” mean here? I clicked the Chinese heading. A brief outline appeared around `Model evaluation` on the left. The paragraph compares two models on the same test set. I'd translate that heading as 模型评估.
+![An offline translation window beneath the English paragraph and the original diagram](/projects/pdf-translation/meaning.png)
 
-![A green outline locates Model evaluation after a click on the translated heading](/projects/pdf-translation/focus.png)
+*The model’s actual wording. The English labels in the diagram remain in view.*
 
-*The outline fades. My place on the page stays put.*
+After closing the window I selected the passage again and wrote down the question that made me pause. The note names the two incoming lines and the next page to check. That is enough to recover the reason for stopping, even if the answer comes much later.
 
-I like having that small interaction handy even when the translation reads well. A negative, a measurement or several methods in the same sentence is usually enough to send me back for a second look.
+![A note about the two inputs from the encoder and the symbols to check on page four](/projects/pdf-translation/annotation.png)
 
-## A button that kept coming back
+*The editor keeps an excerpt of the passage beside the unfinished thought.*
 
-Some translations are longer than the space available. I added a control to expand those paragraphs. During testing it started flashing on passages that should have fit. Even a heading wrapped onto a second line.
+Saving the note gives the space back to the page. The passage gains a pale grey background and a small icon beside its first line. I turned to page four, zoomed in on scaled dot-product attention and returned to page three. The icon opened the two lines I had written. The note also survived a refresh and a new import of the same file.
 
-I recorded 12 clips. An earlier automated check had watched more than 50,000 frames without catching it once. I gave Codex the recordings and steps to reproduce it. We held the translation, window and zoom steady, compared the requested and measured font sizes frame by frame, and eventually tried changing the motion preference.
+![A small margin icon and grey shading mark three lines beneath Figure 1](/projects/pdf-translation/pin.png)
 
-![Old build showing the expand control and a heading straddling the horizontal rule](/projects/pdf-translation/before-1.png)
+*The note takes no space from the sentence or the section below.*
 
-*Before. The last two characters slip below the rule.*
+## Reading both a network and its description
 
-![The same test case with the full title on one line](/projects/pdf-translation/after-1.png)
+The second paper is *Deep Residual Learning for Image Recognition* by He and colleagues. On page four, three networks occupy the left column. The right column continues into implementation and experiments. Stopping for a translation every few words makes it surprisingly easy to forget whether a passage describes the plain network in the middle or the residual one on the right.
 
-*After. Both frames use fixed test text, including a placeholder.*
+Opening the full-text translation view fits two sheets across the reader. The English page stays on the left. The Chinese passages occupy corresponding regions of the sheet on the right. Each sheet still has the two columns of the original paper. Following a row across the two diagrams makes it easy to check whether the shortcut connections are still where they belong.
 
-## A hundredth of a millisecond
+![Page four of Deep Residual Learning for Image Recognition beside its translated counterpart](/projects/pdf-translation/regular.png)
 
-Oddly enough, reduced motion still left a CSS transition that long. In one frame the code set the size to 17.22 pixels and read back 15.49. When the text caught up, the size change triggered another measurement. The button kept appearing and disappearing.
+*The output sizes to the left of Figure 3 are tiny. Open the image to compare them with the convolution groups.*
 
-Setting the transition to zero brought the total across 13 blocks [from 990 toggles to zero](https://github.com/aliez1278873-hash/academic-translator/blob/main/docs/display-check.csv) in the same short replay. I left the minimum font size and folding rules alone.
+A small detail shows why the two pages belong together. The caption gives the computational cost of VGG-19 as `19.6 billion FLOPs`. The translation introduced the Chinese word for francs. Clicking the translated caption outlines its English counterpart, making it possible to verify the original unit right there.
 
-For the last check I found a paragraph that really was too long. This time I wanted to see the button stay on the page, click it, and read the last sentence.
+![The original caption is outlined after a click on the Chinese caption. The original unit is FLOPs](/projects/pdf-translation/figure.png)
+
+*The numbers inside the figure kept their positions. The unit outside it was mistranslated.*
+
+On page five a table spans both columns above a pair of plots. It is possible to follow the headings for the 18-layer and 34-layer networks, then look down at the curves. The table and the legends retain their original text. The explanations below them have translations.
+
+![Table 1 and the plots of Figure 4 on page five in English and in the parallel view](/projects/pdf-translation/numbers.png)
+
+*One table occupies the full row. The two plots share the next one. Their descriptions need room of their own.*
+
+## Why a single highlight can break into pieces
+
+Back on page four of the Transformer paper, the description of dot-product attention includes subscripts, spaces and a square root. A reader sees a line of text. The PDF text layer can expose dozens of pieces. Painting each piece separately leaves white gaps between words. Drawing one large rectangle around the whole selection would fill the empty space to the right of the last word.
+
+There is a less obvious issue with browser selection geometry. The rectangles returned for an entire range can include a page container or a canvas. Saving those bounds can turn a small highlight into a page-sized one. The [selection code](https://github.com/aliez1278873-hash/academic-translator/blob/main/academic-translator/frontend/src/services/readingMarks.ts) measures just the selected fragments of text nodes, clips them to the page and stores their positions as fractions of its width and height.
+
+![A continuous yellow highlight ends at the last word of the paragraph](/projects/pdf-translation/underlined.png)
+
+*The highlight stops at “values” on the final line.*
+
+![After zooming in, the highlight stays attached to the same lines](/projects/pdf-translation/larger.png)
+
+*The same mark as the displayed page width changes from 908 to 1,000 pixels.*
+
+When painting the mark again, the reader compares the vertical centres and horizontal gap of neighbouring fragments. Pieces on the same line can be joined across an ordinary word space. The tolerance scales with the height of the text. Keeping a limit also helps prevent a stroke from reaching across the gutter into the next column.
+
+Notes reuse this geometry. The reader checks for nearby text before placing an icon beside the first line. If several notes compete for the same space they can share an entry point. An icon saves very little room if it covers the next word someone needs to read.
+
+## A diagram often extends beyond its frame
+
+In an earlier build an “Expand” button appeared by the output sizes of the ResNet diagram. In a PDF those small labels can be independent text objects, just as accessible to the text extractor as a paragraph. Translating them produces Chinese text in a space meant for a few digits. A button then appears to deal with the overflow.
+
+Enlarging the protected rectangle around the diagram would also sweep up the caption along its lower edge. The [figure detector](https://github.com/aliez1278873-hash/academic-translator/blob/main/academic-translator/frontend/src/services/figureRegions.ts) considers nodes, connectors, repeated boxes in columns and peripheral labels together. It sets aside the text belonging to the drawing before classifying the sentences around it.
+
+The table header on page five has a different problem. A heading that spans several columns has no single cell edge to line up with. The [table detector](https://github.com/aliez1278873-hash/academic-translator/blob/main/academic-translator/frontend/src/services/tableRegions.ts) groups horizontal rules with similar endpoints and looks for text on a shared baseline inside that footprint. Recognizing a header row avoids having to assign every word to one narrow cell.
+
+In the regression run, neither the output labels nor the header had an obstructing button. The checks compared the pixels and looked for controls drawn over them. The underlying image can be perfectly preserved and still be obscured by a button in a separate layer.
+
+## Returning to the previous page
+
+In one run I went from page four of ResNet to page five, waited for the layout to settle and went back. The translation request counter stayed at 46. That total includes earlier work in the session. The observation establishes that this return trip added no requests. Changes to the model, surrounding context or original passage can invalidate a previous translation.
+
+The more pressing problem is still the francs in the caption. The link between the pages makes the mistake easy to investigate once someone notices it. A useful next experiment would check numbers together with their units, finding each pair in the source and flagging units that disappear or change meaning. For an experimental result, getting that pair right can matter more than polishing the whole sentence.

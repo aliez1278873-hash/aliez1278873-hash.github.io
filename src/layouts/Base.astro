@@ -6,8 +6,8 @@ import '@fontsource-variable/noto-serif-sc';
 import '../styles/site.css';
 import { copy, asset, url, type Lang } from '../data/site';
 import { profile } from '../data/profile';
-const { lang, title, description, section = '', alternate, ogType = 'website' } = Astro.props as {
-  lang: Lang; title?: string; description?: string; section?: string; alternate?: string; ogType?: string;
+const { lang, cover, title, description, section = '', alternate, ogType = 'website' } = Astro.props as {
+  lang: Lang; cover?: string; title?: string; description?: string; section?: string; alternate?: string; ogType?: string;
 };
 const t = copy[lang];
 const other = lang === 'zh' ? 'en' : 'zh';
@@ -15,7 +15,7 @@ const brand = profile.name[lang] || t.siteName;
 const fullTitle = title ? `${title} · ${brand}` : brand;
 const summary = description || t.intro;
 const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site) : undefined;
-const sharedImage = Astro.site ? new URL(asset('projects/reader.png'), Astro.site) : undefined;
+const sharedImage = Astro.site ? new URL(asset(cover ?? 'projects/pdf-translation/regular.png'), Astro.site) : undefined;
 const htmlLang = lang === 'zh' ? 'zh-CN' : 'en';
 const navigation = [[t.home, ''], [t.archive, 'articles'], [t.topics, 'topics']];
 ---

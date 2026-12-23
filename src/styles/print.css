@@ -1,17 +1,18 @@
 @page { size: A4; margin: 13mm 15mm 13mm; }
 @media print {
   html, body { background: white !important; color: black !important; }
-  .masthead, .footer, .related, .skip, .reading-progress, .toc-column, .article-facts,
+  .trail span::before { content:none; }
+  .endlinks, .mobile-guide, .masthead, .footer, .related, .skip, .reading-progress, .toc-column, .article-facts,
   .article-back, .article-byline button, .article-byline a[download],
   .inline-links button, .inline-links a[download] { display: none !important; }
   body .reading-shell, body .directory { display: block; width: auto; padding: 0; }
   body .longform { width: auto; }
   body .article-head h1, body .resume h1 { font-size: 21pt; }
-  body .prose { font-size: 10.5pt; line-height: 1.55; }
+  html[lang="en"] body .prose, body .prose { font-size: 10.5pt; line-height: 1.55; }
   .prose h2, .prose h3 { break-after: avoid; }
   .prose figure, .prose .diagram, .prose .comparison { break-inside: avoid; }
   body .prose .capture, body .prose .comparison { margin-block: 3mm; }
-  body .prose > .capture img { width: auto; max-width: 100%; max-height: 57mm; margin: auto; }
+  body .prose > .capture img { width: auto; max-width: 100%; max-height: 69mm; margin: auto; }
   body .prose > .capture figcaption { text-align: center; }
   body .prose figcaption { margin-top: 1mm; font-size: 9pt; }
   body .prose > * + * { margin-top: 2.4mm; }
@@ -19,7 +20,9 @@
   body .prose { margin-top: 5mm; }
   html[lang='en'] body .prose { line-height: 1.48; }
   body .article-head { padding-bottom: 3mm; }
-  body .article-head h1 { margin-top: 0; }
+  body .article-head h1 { margin-top: 1mm; font-size:19pt; }
+  body .prose h2 { margin-bottom:0; }
+  body .prose .comparison img { max-height:56mm; object-fit:contain; }
   body .standfirst { font-size: 12pt; line-height: 1.45; margin-top: 2.5mm; text-wrap: auto; }
   body .article-byline { margin-top: 2.5mm; }
   body .prose > .detail img { max-height: 52mm; }

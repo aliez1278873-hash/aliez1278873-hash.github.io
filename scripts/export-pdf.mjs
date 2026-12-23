@@ -42,7 +42,11 @@ try {
       const address = new URL(path + slug + '/', root);
       const response = await page.goto(address.href, { waitUntil: 'networkidle' });
       if (!response?.ok()) throw new Error(`Cannot print ${address}`);
-      await page.evaluate(() => document.fonts.ready);
+      await page.evaluate(async () => {
+        const images = Array.from(document.querySelectorAll('.prose img'));
+        images.forEach(image => { image.loading = 'eager'; });
+        await Promise.all([document.fonts.ready, ...images.map(image => image.decode())]);
+      });
       if (await page.locator('code.language-mermaid').count()) {
         await page.locator('code.language-mermaid').first().waitFor({ state: 'detached', timeout: 15000 });
       }

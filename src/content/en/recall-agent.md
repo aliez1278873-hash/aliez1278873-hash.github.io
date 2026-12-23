@@ -1,56 +1,103 @@
 ---
-title: "Can RecallAgent remember the one before?"
-description: "I changed a project's backend twice, opened a fresh session and asked about the framework in the middle."
+title: "RecallAgent · Did the assistant actually save that?"
+description: "The model acknowledges PostgreSQL. The project still uses SQLite. Following one proposed database change through RecallAgent shows what happens between a reply and a committed fact."
 date: 2026-12-15
-order: 1
+order: 2
 category: project
 repo: "https://github.com/aliez1278873-hash/RecallAgent"
+cover: "projects/recall-agent/acknowledged.png"
 topics: [memory, tools, retrieval]
-related: [version-rag, pdf-translation]
+related: [pdf-translation, version-rag]
 ---
 
-Telling an assistant that a project uses Flask is easy. The awkward part comes a few months later, when the code has changed. I want a new conversation to pick up where the current code stands. But if I'm tracking down an old bug, I might need to know what we used before.
+Suppose a project runs on SQLite. In a planning discussion someone suggests trying MySQL next month. The next morning you ask your coding assistant for a database setup script. Which engine should it assume?
 
-I started with LangChain's memory-agent example and gave it a local SQLite store. I kept the tool arguments, the database receipt and the answer visible in the console. A confident “saved” tells me very little about what changed on disk.
+A proposal can sound remarkably like a decision when both sentences contain a perfectly good database name. An assistant that stores the latest name it hears can carry a misunderstanding into a completely different conversation. By the time the first SQL error shows up, the original discussion may be long gone.
 
-## Three frameworks, four conversations
+RecallAgent is a local memory system for people working on more than one project over many conversations. It builds on LangChain’s memory-agent example. You still talk to the assistant in sentences. The console also lets you inspect how the program interpreted a request, what the model actually said, and what reached storage. This run used a local copy of Qwen3-1.7B.
 
-For this run I started with an empty database. In the first conversation under Alpha, I asked the assistant to remember that my backend framework was Flask. The output is quite long. Here are the first few lines, where the program has already separated “backend” and “framework” from the value I want to save.
+![The program asks for clarification while the model acknowledges PostgreSQL in the same turn](/projects/recall-agent/acknowledged.png)
 
-![The ADD intent names the backend framework and the value Flask](/projects/recall-agent/first-write.png)
+*The host says CLARIFY. A few lines down the model appears to confirm the change.*
 
-*Local terminal session. ADD is the proposed action. The write receipt comes later.*
+## A suggestion, a correction and a mistaken premise
 
-In a second conversation I switched from Flask to FastAPI. In a third, I moved to Django. When I opened a fourth conversation I left all three names out of my questions.
+For this run the sample project is called Indexer. After following the [local setup instructions](https://github.com/aliez1278873-hash/RecallAgent/blob/main/README.en.md), I started a clean session and entered `/switch demo Indexer design`. Those three names identify the user, the project and the conversation thread. The operator supplies them. This is convenient for keeping local experiments apart. A shared service would have to establish the caller’s identity separately.
 
-![The current, previous and earliest framework answers are Django, FastAPI and Flask](/projects/recall-agent/thread.png)
+The first message was straightforward. “Remember my database engine is SQLite.” Once the write succeeds, `/active` shows the current settings for this project. Then the wording changes a little. “I might change my database engine to MySQL.” The program picks up `might` and puts the request on hold.
 
-*The /thread command shows the three exchanges together. I was particularly interested in the middle answer.*
+![The request mentioning MySQL and might is classified as HOLD](/projects/recall-agent/tentative.png)
 
-Then I changed just the project, keeping the same user. In Beta, `/active` gave me an empty list. I asked which framework I used. If Django had turned up here, I'd have had to look into how the two projects shared a database.
+*A possible change can be discussed without updating the record.*
 
-![Switching to Beta and checking for active facts](/projects/recall-agent/beta.png)
+Next comes the exchange in the opening screenshot. “Remember my database engine is PostgreSQL.” In a new project that would be a reasonable first entry. In Indexer, the same property already has a different value. Perhaps the user is correcting a mistake. Perhaps they are still in the wrong project.
 
-*No active facts in Beta.*
+The model volunteered a friendly acknowledgement. The list of tool calls was empty. The host returned `CLARIFY`. One quick way to resolve the discrepancy is to ask the database what it actually contains.
 
-![The read returns UNKNOWN](/projects/recall-agent/no-fact.png)
+![The current database engine for the Indexer project is still SQLite](/projects/recall-agent/unchanged.png)
 
-*The answer in the new project.*
+*The stored setting immediately after the acknowledgement. RecallAgent’s own storage also happens to use SQLite.*
 
-## Where the middle answer went
+The next request sounds precise. “Update my database engine from MySQL to PostgreSQL.” It specifies both ends of the change. The trouble is that MySQL was just an idea. Accepting this instruction would quietly discard evidence that the user and the program have different accounts of the project.
 
-In an earlier test, a similarity search ranked Flask above FastAPI for the question about the previous framework. Both were already in the results. A longer list wouldn't have helped me tell which change came first.
+![The old value supplied in the request does not match the current record](/projects/recall-agent/mismatch.png)
 
-I now keep a sequence of revisions for each fact. Once the program knows I'm asking about the backend framework in Alpha, it can go back exactly one step from the current value.
+*The old value acts as a condition on the update.*
 
-![Detail of the update receipt showing version 2](/projects/recall-agent/receipt.png)
+## Carrying a decision into a release thread
 
-*The first change, to FastAPI, produced version two.*
+This time the request explicitly changes SQLite to PostgreSQL. The model proposes a `Change` call with the subject, property and new value in separate fields. The host checks those arguments and submits a write. The two records below come from the same turn.
 
-## A three-letter mistake
+![The model proposes UPDATE for database engine with value PostgreSQL](/projects/recall-agent/proposal.png)
 
-In a fault test I passed `API` to the write tool. The original request said `FastAPI`. The old check let it through because those three letters did appear in the request.
+*The model describes the proposed change.*
 
-Now I extract the full value the user asked for and check it against the [tool arguments](https://github.com/aliez1278873-hash/RecallAgent/blob/main/phase3/guard.py). The system still misses some writes. In one [local model run](https://github.com/aliez1278873-hash/RecallAgent/blob/main/phase3/runs/R14/summary.json), four of the 21 requested changes failed even after a retry.
+![The storage receipt records UPDATE and version 2 for the same identifier](/projects/recall-agent/committed.png)
 
-I'd rather see those four failures while I'm still at the keyboard. If the database silently accepts “API” as a framework, it could be a while before I find out why the assistant keeps bringing it up.
+*Storage confirms a second version under the existing identifier.*
+
+Now switch to the `release` thread. There is no discussion of database selection here. The question is simply “What is my database engine?” Leaving out every candidate name makes it possible to tell whether the new thread can draw on the change.
+
+![A single question and the answer PostgreSQL in the release thread](/projects/recall-agent/answer.png)
+
+*The release thread has just one exchange of its own.*
+
+Back in `design`, the first entry is still visible with a `stale` flag. The suggestions and failed corrections are missing from this particular view. It provides a history of decisions that took effect. It would be a poor substitute for a transcript of the whole discussion.
+
+![Design thread listing with the first write marked stale and the second valid](/projects/recall-agent/linked.png)
+
+*An older decision remains available for inspection without being treated as current.*
+
+## A value can occur in the sentence and still be wrong
+
+One small test exposed a flaw in an earlier version. The request contained `FastAPI`. The tool received just `API`. The generic validator checked whether the normalized value appeared somewhere in the request. It did. The same test also accepts the second choice in a sentence like “Use A, not B.”
+
+These were deliberately faulty tool calls. Keeping the original sentence fixed and varying the proposed arguments makes the failure reproducible. It separates the model’s ability to interpret language from the host’s ability to reject an incorrect operation. Waiting for a model to repeat exactly the same mistake makes it hard to compare two implementations.
+
+Today the host derives a separate description of what the sentence permits. It recognizes a limited set of English and Chinese constructions. Alternatives, tentative language and missing subjects narrow what it will allow. The model still has to produce a real tool call. The [argument check](https://github.com/aliez1278873-hash/RecallAgent/blob/main/phase3/guard.py) compares the operation, subject, property and complete destination value against the permission derived from the request.
+
+The cost shows up in an example about editors. The model correctly extracted Sublime Text but called the property `software` where the program expected `name`. The retry failed the same check. A perfectly legitimate request went unfulfilled.
+
+In [the recorded evaluation](https://github.com/aliez1278873-hash/RecallAgent/blob/main/phase3/runs/R14/summary.json), 54 trials with deliberately faulty arguments produced no unintended database changes. With the real model, 17 of 21 intended changes succeeded. The first experiment measures how often a bad request slips through. The second gives a better idea of how often someone might have to repeat themselves.
+
+## What if another thread writes first?
+
+There is still a gap between reading the old setting and committing a new one. Imagine the design thread reads SQLite. While the model is generating its arguments, a release thread changes the configuration. The first request could match every word of the original instruction and still be out of date.
+
+One solution would be to keep a write transaction open throughout inference. Other writers would have to wait for the model. RecallAgent records the project and global revision numbers at read time instead. Once the arguments are ready, it enters a short [write transaction](https://github.com/aliez1278873-hash/RecallAgent/blob/main/phase3/store.py) and compares those revisions and the target record’s version again.
+
+That check is conservative. A change to a different setting in the same project can interrupt a pending update. For a personal tool this is a manageable trade. In a shared workspace I would want to measure how many retries were caused by unrelated edits.
+
+## Forgetting the answers that used a fact
+
+An earlier implementation cleared a project’s conversation records whenever a property changed. Updating a database could wipe out a discussion about an editor. The current implementation links a saved turn to the fact versions it used. An update can mark the affected turns as stale while leaving other conversations intact.
+
+Deletion goes further. Removing just the current value would leave the release thread ready to repeat it. To finish this run I asked the assistant to forget the database engine and inspected both threads, the version history and the active records.
+
+![The delete receipt is followed by empty versions, threads and active memory results](/projects/recall-agent/erase.png)
+
+*This project had only discussed the database. All four checks returned empty lists. The previous terminal output was still visible.*
+
+These checks tell us what the application can retrieve. They say nothing about independent copies in terminal scrollback, exported logs or backups.
+
+The change I would make next is to the order of the output. Show “Indexer still uses SQLite. Change it to PostgreSQL?” first. Keep the raw model response available for debugging. A person should be able to decide what to say next without knowing what `CLARIFY` means.

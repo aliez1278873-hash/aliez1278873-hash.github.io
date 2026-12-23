@@ -5,6 +5,7 @@ import { z } from 'astro/zod';
 const schema = z.object({
   title: z.string(),
   repo: z.url(),
+  cover: z.string(),
   description: z.string(),
   date: z.coerce.date(),
   category: z.enum(['project', 'article', 'note']),

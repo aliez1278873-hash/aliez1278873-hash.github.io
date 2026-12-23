@@ -40,6 +40,6 @@ const topic = section === 'topics' ? path.split('/')[1] : undefined;
 const title = entry?.data.title || (topic ? topicName(lang, topic) : { articles: t.archive, topics: t.topics, about: t.about }[section]);
 const description = entry?.data.description || { articles: t.archiveIntro, topics: t.topicsIntro, about: t.cvIntro }[section];
 ---
-<Base {lang} {title} {description} {section} {alternate} ogType={entry ? 'article' : 'website'}>
+<Base cover={entry?.data.cover} {lang} {title} {description} {section} {alternate} ogType={entry ? 'article' : 'website'}>
   {entry ? <Article {lang} {entry} {entries} /> : <Directory {lang} {path} {entries} />}
 </Base>
