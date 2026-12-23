@@ -3,17 +3,22 @@ import { render } from 'astro:content';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import 'katex/dist/katex.min.css';
+import PhotoViewer from '../components/PhotoViewer.astro';
 import Topics from '../components/Topics.astro';
 import { articleUrl, asset, copy, dateKey, url, type Entry, type Lang } from '../data/site';
 const { lang, entry, entries } = Astro.props as { lang: Lang; entry: Entry; entries: Entry[] };
 const { data, body = '', id } = entry;
 const { Content, headings } = await render(entry);
+const titleParts = lang === 'zh' ? data.title.split(/(?<=，)| · /u) : [data.title];
+const guide = data.repo + (lang === 'zh' ? '/blob/main/README.md' : '/blob/main/README.en.md');
 const sections = headings.filter(heading => heading.depth === 2 || heading.depth === 3);
 const related = data.related.map(id => entries.find(article => article.id === id)).filter((item): item is Entry => Boolean(item));
 const t = copy[lang];
-const cjkCount = body.match(/\p{Script=Han}/gu)?.length || 0;
-const latinWords = body.match(/[A-Za-z]+/g)?.length || 0;
-const minutes = Math.max(1, Math.ceil(cjkCount / 380 + latinWords / 210));
+const pictures = body.match(/!\[.*?\]\(.+?\)/g)?.length || 0;
+const prose = body.replace(/!\[.*?\]\(.+?\)/g, '').replace(/\]\(.+?\)/g, ']');
+const cjkCount = prose.match(/\p{Script=Han}/gu)?.length || 0;
+const latinWords = prose.match(/[A-Za-z]+/g)?.length || 0;
+const minutes = Math.max(1, Math.ceil(cjkCount / 350 + latinWords / 210 + pictures * 0.17));
 const pdfFile = `print/${lang}/${id}.pdf`;
 const pdfUrl = existsSync(resolve('public', pdfFile)) ? asset(pdfFile) : undefined;
 ---
@@ -30,7 +35,7 @@ const pdfUrl = existsSync(resolve('public', pdfFile)) ? asset(pdfFile) : undefin
   <article class="longform">
     <header class="article-head">
       <a class="article-back" href={url(lang, 'articles')}>{t.archive}</a>
-      <h1>{data.title}</h1>
+      <h1>{titleParts.map((part, i) => <span class="title-part">{i > 0 && !titleParts[i - 1].endsWith('，') && <span class="title-dot"> · </span>}{part}</span>)}</h1>
       <p class="standfirst">{data.description}</p>
       <p class="article-byline">
         <a href={data.repo}>GitHub ↗</a>
@@ -50,11 +55,13 @@ const pdfUrl = existsSync(resolve('public', pdfFile)) ? asset(pdfFile) : undefin
     <h2>{t.details}</h2>
     <dl>
       <dt>{t.type}</dt><dd>{t.category[data.category]}</dd>
-      <dt>{t.published}</dt><dd><time datetime={dateKey(data.date)}>{dateKey(data.date)}</time></dd>
+      <dt>{lang === 'zh' ? '在本地体验' : 'Run locally'}</dt>
+      <dd><a href={guide}>{lang === 'zh' ? '查看运行说明 ↗' : 'Setup instructions ↗'}</a></dd>
       <dt>{t.topics}</dt><dd><Topics topics={data.topics} {lang} /></dd>
     </dl>
   </aside>
 </main>
+{pictures > 0 && <PhotoViewer lang={lang} />}
 <script>
   const article = document.querySelector<HTMLElement>('.longform');
   const progress = document.querySelector<HTMLElement>('.reading-progress span');

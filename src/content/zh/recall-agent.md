@@ -1,6 +1,6 @@
 ---
-title: "RecallAgent · 跨会话记忆"
-description: "项目从 Flask 换到 FastAPI，后来又换成 Django。问助手「上一个框架是什么」，它却先找到了 Flask。"
+title: "RecallAgent · 上一个框架是什么？"
+description: "我给同一个项目换了两次后端框架。新开一个会话，助手能说出现在用哪个。那夹在中间的那个，它还记得吗？"
 date: 2026-12-15
 order: 1
 category: project
@@ -9,30 +9,48 @@ topics: [memory, tools, retrieval]
 related: [version-rag, pdf-translation]
 ---
 
-## “上一个”到底指哪一个
+写代码时，跟助手说一遍「这个项目用 Flask」很容易。麻烦的是后来换了框架。新开一个会话，我希望它能接着聊眼下的代码。等我回过头排查旧问题，又希望它记得改动之前的样子。
 
-我把三条记录放到同一个项目里，按时间顺序写入。再开一个会话，问上一次用的框架。按向量相似度排，Flask 得了 0.699，FastAPI 是 0.685。两条记忆都在，顺序却反了。
+我在 LangChain 的 memory-agent 示例上做了个能跨会话记事的助手，把记忆存进本地的 SQLite。为了看清一句话到底改了什么，我把模型给出的参数、写入回执和最后的回答都留在了命令行里。
 
-这次把候选数从三条改成十条也没用。得先找准用户在问哪个项目、哪一项配置，然后再沿着这项配置的修改记录往回找。
+## 给同一个项目换两次框架
 
-| 同一份记录，换个问法 | 应该读到 |
-| --- | --- |
-| 现在用什么？ | Django |
-| 上一个呢？ | FastAPI |
-| 最早用的呢？ | Flask |
+这次演示我用了一份空数据库。在 Alpha 项目的第一个会话里，我用英文告诉它，记住我的后端框架是 Flask。输出有点长，先看开头几行。程序从这句话里单独取出了「后端」「框架」和「Flask」。
 
-我从 LangChain 的 memory-agent 示例开始做，给它加了 SQLite 存储。现在每次换框架都能查到前一版。改了框架之后，之前聊过的编辑器偏好也还在。
+![终端识别出新增记忆，属性是后端框架，值为 Flask](/projects/recall-agent/first-write.png)
 
-## 先看看它到底写了什么
+*本地终端实录，截取写入意图。ADD 表示准备新增一条记忆。*
 
-有一次，模型从 FastAPI 里截出了 API。原来的检查只看这个词有没有出现在用户的话里，于是错误的值也能通过。
+第二次打开 Alpha，我让它把 Flask 改成 FastAPI。第三次又换成 Django。等到第四个会话，我没再提过任何框架名，直接用三种问法去查同一件事。
 
-现在程序会从原话里单独找出用户明确要换成的值，再和工具参数核对。命令行里可以看到模型提交的参数、数据库回执和版本记录。遇到答错的问题，我先查回执。记忆没存进去和存进去却没找到，查的是两处代码。
+![第四个会话中，当前、上一个、最早的框架分别为 Django、FastAPI 和 Flask](/projects/recall-agent/thread.png)
 
-## 我把测试拆成了两次
+*输入 /thread 回看这轮对话。中间那行 FastAPI 是我最关心的答案。*
 
-第一次固定数据库内容，只看程序把哪些记忆交给模型。87 次读取中，原方案有 69 次取全了该取的内容，且没多拿一条。新方案是 87 次。往同一个项目里塞入更多相似记录后，还有 48 次没过，合计 375/423。
+我还换了个项目试试。用户名没动，只把 Alpha 切成 Beta。敲一下 `/active`，它回了个空列表。再问现在用什么框架，这次它说不知道。假如它顺口答了 Django，我反而要检查两个项目是不是读到了同一份记录。
 
-第二次让本地 Qwen3-1.7B 自己调工具。在 21 次需要写入的操作里，第一次参数就对的只有 10 次。校验、规范化和重试后，最终写成了 17 次。把读和写连在一起看，[29 组任务里有 24 组完整通过](https://github.com/aliez1278873-hash/RecallAgent/blob/main/phase3/runs/R14/summary.json)。
+![同一用户切换到 Beta 项目后，当前记忆列表为空](/projects/recall-agent/beta.png)
 
-[看写入检查](https://github.com/aliez1278873-hash/RecallAgent/blob/main/phase3/guard.py) · [看每组结果](https://github.com/aliez1278873-hash/RecallAgent/blob/main/phase3/runs/R14/live-cases.json)
+*换项目后，先查当前有效的记忆。*
+
+![本地工具执行读取，最终回答 UNKNOWN](/projects/recall-agent/no-fact.png)
+
+*这次读取的答案是 UNKNOWN。*
+
+## 旧版为什么会选 Flask
+
+旧版在这个例子里把 Flask 排在了 FastAPI 前面。我去看检索结果，两条其实都找到了。哪怕把列表拉得再长，「上一个」依然没有着落。两个名字跟问题有多像，跟它们谁先谁后是两回事。
+
+我把每个项目的「后端框架」当成一条会变化的记录。每次更新都多留一版。现在先找准问题指的是哪项配置，再沿着修改顺序取值。问「上一个」就从当前版本往前退一步。
+
+![更新回执局部，显示 version 为 2，操作结果为 UPDATE](/projects/recall-agent/receipt.png)
+
+*回看第一次改框架时的回执。它更新到了第二版。*
+
+## 只存下了三个字母
+
+还有个更隐蔽的错误。做故障测试时，我给写入工具传了 `API`。原话里明明写着 `FastAPI`，旧检查居然放行了。它只查候选值有没有出现在原话里，三个字母当然找得到。
+
+现在我会先从原话里取出用户明确要换成的完整值，再核对[工具提交的参数](https://github.com/aliez1278873-hash/RecallAgent/blob/main/phase3/guard.py)。这也有代价。在一轮 [Qwen3-1.7B 本地测试](https://github.com/aliez1278873-hash/RecallAgent/blob/main/phase3/runs/R14/summary.json)里，21 次应该写入的操作，重试后仍有 4 次没写成。
+
+我更愿意把这四次失败留在眼前。写漏了一条，当场就能补。把「API」当成框架存进去，可能要等下次聊天，才会发现助手怎么突然说起了胡话。

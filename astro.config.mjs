@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'astro/config';
 import mdx from '@astrojs/mdx';
 import sitemap from '@astrojs/sitemap';
@@ -37,18 +38,49 @@ function prepareMarkdown() {
       while (parent.children[captionIndex]?.type === 'text' && !parent.children[captionIndex].value.trim()) captionIndex++;
       const caption = parent.children[captionIndex];
       if (caption?.tagName !== 'p' || caption.children.length !== 1 || caption.children[0].tagName !== 'em') return;
+      const image = node.children[0];
+      const src = image.properties.src || '';
+      const path = src.slice(basePrefix.length);
+      const screenshot = /^\/projects\/[a-z-]+\/[a-z0-9-]+\.png$/.test(path);
+      let media = image;
+      const properties = {};
+      if (screenshot) {
+        // Native dimensions reserve space for the screenshots while the page loads.
+        const png = readFileSync(new URL('./public' + path, import.meta.url));
+        const width = png.readUInt32BE(16);
+        const height = png.readUInt32BE(20);
+        Object.assign(image.properties, { width, height, decoding: 'async' });
+        properties.className = ['capture', ...(width < 1100 || height > width * .78 ? ['detail'] : [])];
+        properties.style = '--aspect:' + (width / height).toFixed(3);
+        media = { type: 'element', tagName: 'a', properties: { href: src, className: ['enlarge'] }, children: [image] };
+      }
       const figure = {
         type: 'element',
         tagName: 'figure',
-        properties: {},
+        properties,
         children: [
-          node.children[0],
+          media,
           { type: 'element', tagName: 'figcaption', properties: {}, children: caption.children[0].children },
         ],
       };
       parent.children.splice(index, captionIndex - index + 1, figure);
       return [SKIP, index + 1];
     });
+
+    // Adjacent captioned screenshots form a pair. Paragraphs always separate groups.
+    const isShot = node => node?.tagName === 'figure' && node.properties?.className?.includes('capture');
+    const nodes = tree.children;
+    for (let i = 0; i < nodes.length; i++) {
+      if (!isShot(nodes[i])) continue;
+      let j = i + 1;
+      while (nodes[j]?.type === 'text' && !nodes[j].value.trim()) j++;
+      if (isShot(nodes[j])) {
+        nodes.splice(i, j - i + 1, {
+          type: 'element', tagName: 'div', properties: { className: ['comparison'] },
+          children: [nodes[i], nodes[j]],
+        });
+      }
+    }
   };
 }
 

@@ -1,6 +1,6 @@
 ---
-title: "RecallAgent · Memory across sessions"
-description: "The project went from Flask to FastAPI to Django. When I asked which framework came immediately before Django, Flask came up first."
+title: "Can RecallAgent remember the one before?"
+description: "I changed a project's backend twice, opened a fresh session and asked about the framework in the middle."
 date: 2026-12-15
 order: 1
 category: project
@@ -9,30 +9,48 @@ topics: [memory, tools, retrieval]
 related: [version-rag, pdf-translation]
 ---
 
-## What does “previous” mean?
+Telling an assistant that a project uses Flask is easy. The awkward part comes a few months later, when the code has changed. I want a new conversation to pick up where the current code stands. But if I'm tracking down an old bug, I might need to know what we used before.
 
-I wrote the three facts in chronological order, opened another session and asked for the previous framework. Similarity search gave Flask a score of 0.699 and FastAPI 0.685. Both were in the results. Asking for more candidates would have done little to fix their order.
+I started with LangChain's memory-agent example and gave it a local SQLite store. I kept the tool arguments, the database receipt and the answer visible in the console. A confident “saved” tells me very little about what changed on disk.
 
-The reader now identifies the project and the field first. It can then step back through the versions of that field.
+## Three frameworks, four conversations
 
-| Question | Expected value |
-| --- | --- |
-| What do we use now? | Django |
-| What came before it? | FastAPI |
-| What did we start with? | Flask |
+For this run I started with an empty database. In the first conversation under Alpha, I asked the assistant to remember that my backend framework was Flask. The output is quite long. Here are the first few lines, where the program has already separated “backend” and “framework” from the value I want to save.
 
-I started with LangChain’s memory-agent example and added SQLite storage. Changing the backend invalidates the turns that relied on the old framework. It leaves the conversation about the editor alone.
+![The ADD intent names the backend framework and the value Flask](/projects/recall-agent/first-write.png)
 
-## Did the write happen?
+*Local terminal session. ADD is the proposed action. The write receipt comes later.*
 
-One tool call tried to save API as the framework. The original check let it through because the string API appears inside FastAPI.
+In a second conversation I switched from Flask to FastAPI. In a third, I moved to Django. When I opened a fourth conversation I left all three names out of my questions.
 
-The program now extracts the intended value from the user’s words independently and checks the proposed arguments against it. I can inspect the arguments, database receipt and version history in the terminal. When an answer is wrong, the receipt tells me whether to start with storage or retrieval.
+![The current, previous and earliest framework answers are Django, FastAPI and Flask](/projects/recall-agent/thread.png)
 
-## Two separate tests
+*The /thread command shows the three exchanges together. I was particularly interested in the middle answer.*
 
-With the database held fixed, I checked which facts reached the model. The previous approach returned exactly the required evidence on 69 of 87 reads. The new one got all 87. Putting more similar facts in each project exposed another 48 misses in 423 reads.
+Then I changed just the project, keeping the same user. In Beta, `/active` gave me an empty list. I asked which framework I used. If Django had turned up here, I'd have had to look into how the two projects shared a database.
 
-Then I let Qwen3-1.7B call the tools. Of 21 intended writes, 10 had correct arguments on the first attempt. Validation, normalization and a bounded retry brought successful writes to 17. With reads and writes together, [24 of 29 cases passed](https://github.com/aliez1278873-hash/RecallAgent/blob/main/phase3/runs/R14/summary.json).
+![Switching to Beta and checking for active facts](/projects/recall-agent/beta.png)
 
-[Argument checks](https://github.com/aliez1278873-hash/RecallAgent/blob/main/phase3/guard.py) · [Individual results](https://github.com/aliez1278873-hash/RecallAgent/blob/main/phase3/runs/R14/live-cases.json)
+*No active facts in Beta.*
+
+![The read returns UNKNOWN](/projects/recall-agent/no-fact.png)
+
+*The answer in the new project.*
+
+## Where the middle answer went
+
+In an earlier test, a similarity search ranked Flask above FastAPI for the question about the previous framework. Both were already in the results. A longer list wouldn't have helped me tell which change came first.
+
+I now keep a sequence of revisions for each fact. Once the program knows I'm asking about the backend framework in Alpha, it can go back exactly one step from the current value.
+
+![Detail of the update receipt showing version 2](/projects/recall-agent/receipt.png)
+
+*The first change, to FastAPI, produced version two.*
+
+## A three-letter mistake
+
+In a fault test I passed `API` to the write tool. The original request said `FastAPI`. The old check let it through because those three letters did appear in the request.
+
+Now I extract the full value the user asked for and check it against the [tool arguments](https://github.com/aliez1278873-hash/RecallAgent/blob/main/phase3/guard.py). The system still misses some writes. In one [local model run](https://github.com/aliez1278873-hash/RecallAgent/blob/main/phase3/runs/R14/summary.json), four of the 21 requested changes failed even after a retry.
+
+I'd rather see those four failures while I'm still at the keyboard. If the database silently accepts “API” as a framework, it could be a while before I find out why the assistant keeps bringing it up.
